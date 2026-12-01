@@ -109,6 +109,11 @@ async function getMaps(dbInfo) {
         taxon_id: +meta[species_id]['species.taxonomy_id'],
         system_name: meta[species_id]['species.production_name'],
         display_name: meta[species_id]['species.display_name'],
+        // assembly.default as-is (NOT assembly.name: they differ, e.g. 'Aet_v4.0' vs 'Aet v4.0').
+        // FTP and BLAST files are <system_name>/<Ucfirst(system_name)>.<assembly_default>.<type>
+        // (ensure_ftp_dumps.pl), and a directory can hold several assemblies of one species, so
+        // this is the only way a client (the MCP blast tool) can name the right database.
+        assembly_default: meta[species_id]['assembly.default'],
         type: 'genome',
         is_anchor: !!dbInfo.anchor,
         length: 0,
