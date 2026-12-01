@@ -13,7 +13,16 @@
 //     location: { map, region, start, end, strand },      // this side — same shape as genes.location
 //     target:   { system_name, map, region, start, end, strand },
 //     target_system_name, target_map,                      // top-level copies: the API filters on equality
-//     orientation }                                        // +1 collinear, -1 inverted
+//     orientation }                                        // 1 collinear, -1 inverted, 0 not recorded
+//
+// Orientation, and what a strand of 0 means. Strands are stored as compara has them, and they
+// are not always +1/-1. Measured 2026-12-01 by correlating the positions of orthologous genes on
+// the two sides of a block:
+//   - the site comparas (sorghum, maize, grapevine) never use -1; one side is 1 or 0, and 0
+//     means REVERSED: 25 of 25 blocks with a 0 had reversed gene order, 28 of 28 with 1/1 the same;
+//   - the plants compara (v70) uses -1 for reversed (3 of 3), and its few blocks with a 0 are
+//     mixed (20 reversed, 5 the same of 25): there 0 is "not recorded".
+// So: a compara with no -1 anywhere encodes reverse as 0; otherwise 0 is unknown.
 // `location` deliberately mirrors genes.location, because the API's existing location query
 // (l=map:region:start:end) then does the overlap search with no new server code.
 //
@@ -87,6 +96,9 @@ const die = (msg) => { console.error(`FATAL: ${msg}`); process.exit(1); };
   const docs = [], pairs = new Map(), genomes = new Set();
   let malformed = 0, skipped = 0;
   const side = (r) => ({ map: maps.get(r.genome)._id, region: String(r.region), start: r.start, end: r.end, strand: r.strand });
+  const zeroIsReverse = !rows.some((r) => r.strand === -1);
+  const sign = (s) => (s > 0 ? 1 : s < 0 ? -1 : zeroIsReverse ? -1 : 0);
+  const orient = { 1: 0, '-1': 0, 0: 0 };
   for (const [block, sides] of blocks) {
     if (sides.length !== 2) { malformed++; continue; }
     if (sides.some((s) => bad.has(s.genome))) { skipped++; continue; }
@@ -100,14 +112,17 @@ const die = (msg) => { console.error(`FATAL: ${msg}`); process.exit(1); };
       location: side(x),
       target: { system_name: y.genome, ...side(y) },
       target_system_name: y.genome, target_map: maps.get(y.genome)._id,
-      orientation: x.strand * y.strand,
+      orientation: sign(x.strand) * sign(y.strand),
     }));
+    orient[sign(a.strand) * sign(b.strand)]++;
   }
   const nBlocks = docs.length / 2;
   console.log(`${nBlocks} blocks in ${pairs.size} genome pairs across ${genomes.size} of ${maps.size} site genomes` +
               `${malformed ? ` | ${malformed} malformed blocks dropped (not exactly two intervals)` : ''}` +
               `${skipped ? ` | ${skipped} blocks SKIPPED for ${bad.size} mismatched genome(s): ${[...bad.keys()].join(', ')}` : ''}`);
   if (analyses && !nBlocks) die('the compara has synteny analyses but no block could be loaded');
+  if (nBlocks) console.log(`orientation: ${orient[1]} collinear, ${orient['-1']} inverted, ${orient[0]} not recorded` +
+                           ` (a strand of 0 is read as ${zeroIsReverse ? 'reversed: this compara never uses -1' : 'unknown: this compara uses -1 for reversed'})`);
 
   if (DRY) { console.log('--dry: nothing written'); await client.close(); return; }
 
