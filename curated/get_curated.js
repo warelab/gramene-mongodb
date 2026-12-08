@@ -1,5 +1,21 @@
 #!/usr/bin/env node
 var Q = require('q');
+var fs = require('fs');
+var path = require('path');
+
+// <new_id>\t<old_id>: read directly rather than by requiring search/generifs.js, which opens a
+// redis connection on load of its factory and pulls in decorate's dependencies.
+var generifCrosswalk = {};
+(function () {
+  var file = path.join(__dirname, '..', 'search', 'generif_id_crosswalk.tsv');
+  if (!fs.existsSync(file)) return;
+  fs.readFileSync(file, 'utf8').split('\n').forEach(function (line) {
+    if (!line || line[0] === '#') return;
+    var f = line.split('\t');
+    if (f.length < 2 || !f[0] || !f[1]) return;
+    (generifCrosswalk[f[0]] = generifCrosswalk[f[0]] || []).push(f[1]);
+  });
+})();
 
 get_curated().then(function(curated) {
   console.log(JSON.stringify(curated));
@@ -105,6 +121,16 @@ async function get_curated() {
   generif.forEach(g => {
     if (!res.hasOwnProperty(g)) res[g] = {sources:[]}
     res[g].sources.push("generif");
+  });
+  // GeneRIF keys are the gene ids of the release they were loaded for. A gene that has since been
+  // re-identified gets its GeneRIFs through search/generif_id_crosswalk.tsv (see search/generifs.js),
+  // so it has to count as curated under its current id too, or genetree.js stops preferring it as a
+  // representative.
+  const haveRif = new Set(generif);
+  Object.keys(generifCrosswalk).forEach(newId => {
+    if (haveRif.has(newId) || !generifCrosswalk[newId].some(old => haveRif.has(old))) return;
+    if (!res.hasOwnProperty(newId)) res[newId] = {sources:[]}
+    res[newId].sources.push("generif");
   });
   return res;
 }
