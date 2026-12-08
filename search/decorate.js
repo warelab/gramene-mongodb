@@ -42,6 +42,7 @@ var panZeaAdder = require('./panmaize_xrefs')();
 var grassius = require('./grassius')();
 var vitisSynonymAdder = require('./vitis_synonym_adder')();
 var msu6Adder = require('./msu6_adder')();
+var altIdCrosswalkAdder = require('./alt_id_crosswalk_adder')();
 var parser = through2.obj(function (line, enc, done) {
   this.push(JSON.parse(line));
   done();
@@ -226,6 +227,7 @@ collections.genes.mongoCollection().then(function(genesCollection) {
       .pipe(grassius).pipe(tap('grassius'))
       .pipe(vitisSynonymAdder).pipe(tap('vitisSynonymAdder'))
       .pipe(msu6Adder).pipe(tap('msu6Adder'))
+      .pipe(altIdCrosswalkAdder).pipe(tap('altIdCrosswalkAdder'))
       .pipe(fixBarley).pipe(tap('fixBarley'))
       .pipe(thalemine).pipe(tap('thalemine'))
       .pipe(rapdb).pipe(tap('rapdb'))
