@@ -276,7 +276,16 @@ async function main() {
     console.error("MongoDB connection closed");
   } catch (error) {
     console.error("Error in main:", error);
+    // Exit non-zero. This used to log and fall off the end with status 0, so 10_maps went on to
+    // count the collections the PREVIOUS load left behind, found them full, and stamped the stage
+    // complete having loaded nothing. That is how a load that could not reach 29 of its 39 cores
+    // (dropped from cabot after the build) reported success on 2026-12-09.
+    process.exit(1);
   }
 }
 
-main();
+// add_genome.js reuses getMaps for a single core; only run the full load when invoked directly.
+if (require.main === module) {
+  main();
+}
+module.exports = { getMaps: getMaps, connectWithRetry: connectWithRetry };
