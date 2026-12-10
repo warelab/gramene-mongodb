@@ -278,6 +278,13 @@
    "user": "gramene_web",
    "password": "gram3n3",
    "database": "zea_maysb73_core_3_87_1"
+  },
+  {
+   "host": "cabot",
+   "port": 3306,
+   "user": "gramene_web",
+   "password": "gram3n3",
+   "database": "vitis_viniferat2t_core_5_116_5"
   }
  ],
  "variations": [
